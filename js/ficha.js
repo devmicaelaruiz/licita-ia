@@ -1,8 +1,10 @@
 // Detalle de una oportunidad y evaluación de la empresa.
-import { $, boton, el, enlace, ESTADOS, fecha, tiempoRestante } from './util.js';
+import { $, boton, descargarArchivo, el, enlace, ESTADOS, fecha, tiempoRestante } from './util.js';
 import { ajustes, empresaLista, iaLista } from './ajustes.js';
-import { detalle, evaluar as pedirEvaluacion } from './servicio.js';
+import { detalle, evaluar as pedirEvaluacion, preparar } from './servicio.js';
 import { alternar, anotarVeredicto, buscarGuardada } from './seguimiento.js';
+import { aBloques, revisionFinal } from './propuesta.js';
+import { crearWord } from './word.js';
 
 const CUMPLE = { cumple: 'Cumple', no_cumple: 'No cumple', por_confirmar: 'Por confirmar' };
 const VEREDICTO = { si: 'Sí puede participar', no: 'No puede participar', falta: 'Falta información para decir sí' };
@@ -21,11 +23,7 @@ export function crearRecordatorio({ titulo, codigo, cierre, url }, ahora = new D
     `DTSTAMP:${marca(ahora)}`, `DTSTART:${marca(cierre)}`, `SUMMARY:Cierra: ${texto(titulo)}`, `DESCRIPTION:${texto(codigo)} ${texto(url)}`,
     ...aviso(24), ...aviso(3), 'END:VEVENT', 'END:VCALENDAR'].map(doblar).join('\r\n');
 }
-function descargarRecordatorio(datos) {
-  const url = URL.createObjectURL(new Blob([crearRecordatorio(datos)], { type: 'text/calendar' }));
-  el('a', { href: url, download: 'cierre-seace.ics' }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+const descargarRecordatorio = (datos) => descargarArchivo(new Blob([crearRecordatorio(datos)], { type: 'text/calendar' }), 'cierre-seace.ics');
 
 function verResultado(r) {
   return [
@@ -45,30 +43,57 @@ function verResultado(r) {
   ].filter(Boolean);
 }
 
+// Lo que la persona debe completar se resalta para que no se envíe por error.
+const conMarcas = (t) => t.split(/(\[COMPLETAR[^\]]*\])/).filter(Boolean).map((p) => (p.startsWith('[COMPLETAR') ? el('mark', {}, p) : p));
+
+function verPropuesta(p, datos) {
+  const bloques = aBloques(p, datos);
+  const cuerpo = []; let abierta = null;
+  for (const b of bloques) {
+    if (b.tipo === 'punto') { if (!abierta) cuerpo.push(abierta = el('ul', {})); abierta.append(el('li', {}, conMarcas(b.texto))); continue; }
+    abierta = null;
+    cuerpo.push(el(b.tipo === 'parrafo' ? 'p' : b.tipo === 'titulo' ? 'h3' : 'h4', {}, conMarcas(b.texto)));
+  }
+  return [
+    ...p.avisos.map((a) => el('p', { clase: 'alerta' }, a)),
+    el('p', { clase: 'suave' }, `Es un borrador hecho con: ${p.leido.join(', ')}. Completa lo resaltado y compara todo con las bases antes de firmar.`),
+    el('div', { clase: 'acciones' }, boton('Descargar en Word', () => descargarArchivo(crearWord(bloques), 'borrador-propuesta.docx'), 'principal')),
+    ...cuerpo,
+  ];
+}
+
 function panelEvaluacion(x, d, titulo) {
   const salida = el('div', { 'aria-live': 'polite' });
   const archivos = el('input', { type: 'file', id: 'archivos', accept: '.pdf,.docx', multiple: true });
   const texto = el('textarea', { id: 'texto-extra', placeholder: 'Opcional: pega aquí los requisitos' });
-  const evaluar = async (conIA) => {
+  const adjuntar = el('details', { open: x.fuente !== 'menores' },
+    el('summary', {}, x.fuente === 'menores' ? 'Agregar otros documentos o texto' : 'Adjunta el requerimiento o las bases que descargaste del SEACE'),
+    el('label', {}, 'Archivos PDF o Word, hasta 3', archivos), el('label', {}, 'Texto', texto));
+  const ejecutar = async (conIA, espera, tarea) => {
     if (!empresaLista()) { location.hash = '#empresa'; return; }
     if (conIA && !iaLista()) { location.hash = '#ia'; return; }
     botones.forEach((b) => { b.disabled = true; });
-    salida.replaceChildren(el('p', {}, conIA ? 'Tu IA está leyendo los documentos. Puede tardar uno o dos minutos…' : 'Revisando…'));
+    salida.replaceChildren(el('p', {}, espera));
     try {
-      const r = await pedirEvaluacion({ x, titulo, empresa: ajustes.empresa, ia: conIA ? ajustes.ia : null, texto: texto.value, archivos: [...archivos.files] });
-      salida.replaceChildren(...verResultado(r));
-      anotarVeredicto(x, r.veredicto);
+      salida.replaceChildren(...await tarea({ x, titulo, empresa: ajustes.empresa, ia: conIA ? ajustes.ia : null, texto: texto.value, archivos: [...archivos.files] }));
     } catch (e) { salida.replaceChildren(el('p', { clase: 'error' }, e.message)); } finally { botones.forEach((b) => { b.disabled = false; }); }
   };
-  const botones = [boton('Evaluar con mi IA', () => evaluar(true), 'principal'), boton('Revisión básica sin IA', () => evaluar(false))];
+  const evaluar = async (pedido) => { const r = await pedirEvaluacion(pedido); anotarVeredicto(x, r.veredicto); return verResultado(r); };
+  const botones = [
+    boton('Evaluar con mi IA', () => ejecutar(true, 'Tu IA está leyendo los documentos. Puede tardar uno o dos minutos…', evaluar), 'principal'),
+    boton('Preparar mi propuesta', () => ejecutar(true, 'Tu IA está armando el borrador. Puede tardar unos minutos…', async (p) => verPropuesta(await preparar(p), x))),
+    boton('Revisión básica sin IA', () => ejecutar(false, 'Revisando…', evaluar)),
+  ];
+  const revision = revisionFinal(x.fuente === 'propias' ? d.clase : x.fuente);
   return el('section', { clase: 'evaluacion' },
     el('h3', {}, '¿Mi empresa puede participar?'),
-    el('div', { clase: 'acciones' }, botones),
-    el('details', { open: x.fuente !== 'menores' },
-      el('summary', {}, x.fuente === 'menores' ? 'Agregar otros documentos o texto' : 'Adjunta el requerimiento o las bases que descargaste del SEACE'),
-      el('label', {}, 'Archivos PDF o Word, hasta 3', archivos), el('label', {}, 'Texto', texto)),
+    el('div', { clase: 'acciones' }, botones), adjuntar,
     x.fuente === 'menores' && !d.archivos.length ? el('p', { clase: 'suave' }, 'El SEACE no mostró el requerimiento. Adjúntalo si lo tienes.') : null,
-    salida);
+    salida,
+    el('details', {}, el('summary', {}, 'Lista de revisión antes de enviar'),
+      el('ul', {}, revision.puntos.map((t) => el('li', {}, t))),
+      el('p', { clase: 'suave' }, 'Basada en las guías de licitacionesperu.pe:'),
+      el('div', { clase: 'acciones' }, revision.guias.map(([n, u]) => enlace(n, u)))));
 }
 
 export async function abrirFicha(x) {

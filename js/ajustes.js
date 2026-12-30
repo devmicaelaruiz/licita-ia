@@ -1,13 +1,15 @@
 // Datos de la empresa y conexión con la IA.
-import { $, almacen, el } from './util.js';
+import { $, almacen, el, enlace } from './util.js';
 import { listarModelos } from './ia.js';
 
+// Pasos para sacar la clave de cada proveedor. Los sitios pueden cambiar el nombre de algún botón.
 const PROVEEDORES = {
-  gemini: { modelo: 'gemini-3.5-flash', nota: 'Crea tu clave en aistudio.google.com. En el nivel gratuito, Google puede usar lo que envías para mejorar sus productos.' },
-  claude: { modelo: 'claude-sonnet-5-6', nota: 'Crea tu clave en platform.claude.com. El uso de la API se paga aparte de la suscripción.' },
-  openai: { modelo: '', nota: 'Crea tu clave en platform.openai.com. El uso de la API se paga aparte de la suscripción.' },
-  compatible: { modelo: '', nota: 'Este tipo de conexión no lee PDF: tendrás que pegar los requisitos como texto.' },
+  gemini: { modelo: 'gemini-3.5-flash', web: 'https://aistudio.google.com/apikey', pasos: ['Entra con tu cuenta de Google.', 'Pulsa el botón para crear una clave API y cópiala.', 'Pégala abajo, pulsa Probar clave y luego Guardar.'], nota: 'Tiene nivel gratuito. En ese nivel, Google puede usar lo que envías para mejorar sus productos.' },
+  claude: { modelo: 'claude-sonnet-5-6', web: 'https://platform.claude.com', pasos: ['Crea una cuenta de desarrollador y carga saldo.', 'En API keys, crea una clave y cópiala.', 'Pégala abajo, pulsa Probar clave y luego Guardar.'], nota: 'El uso de la API se paga aparte de la suscripción de Claude.' },
+  openai: { modelo: '', web: 'https://platform.openai.com/api-keys', pasos: ['Entra con tu cuenta y carga saldo.', 'Crea una clave secreta y cópiala.', 'Pégala abajo, pulsa Probar clave, elige un modelo y luego Guardar.'], nota: 'El uso de la API se paga aparte de la suscripción de ChatGPT.' },
+  compatible: { modelo: '', pasos: ['Elige el servicio y crea la clave en su página.', 'Pégala abajo, pulsa Probar clave, elige un modelo y luego Guardar.'], nota: 'Esta conexión no lee PDF: tendrás que pegar los requisitos como texto.' },
 };
+const SERVICIOS = { groq: 'https://console.groq.com/keys', openrouter: 'https://openrouter.ai/keys', mistral: 'https://console.mistral.ai', deepseek: 'https://platform.deepseek.com', together: 'https://api.together.ai' };
 
 export const ajustes = { empresa: almacen.leer('empresa', {}), ia: almacen.leer('ia', null) };
 export const empresaLista = () => Boolean(ajustes.empresa.rubros);
@@ -28,18 +30,20 @@ export function iniciarAjustes(alCambiar) {
   fEmpresa.addEventListener('submit', (e) => {
     e.preventDefault();
     ajustes.empresa = leer(fEmpresa);
-    $('#aviso-empresa').textContent = almacen.guardar('empresa', ajustes.empresa) ? 'Guardado.' : 'El navegador no permitió guardar. Los datos valen hasta que cierres la página.';
+    $('#aviso-empresa').textContent = almacen.guardar('empresa', ajustes.empresa) ? 'Guardado.' : 'No se pudo guardar.';
     alCambiar('empresa');
   });
 
   const mostrarNota = () => {
     const p = fIA.proveedor.value;
     $('#c-base').hidden = p !== 'compatible';
-    $('#nota-ia').textContent = PROVEEDORES[p].nota;
+    const web = PROVEEDORES[p].web ?? Object.entries(SERVICIOS).find(([n]) => fIA.base.value.includes(n))[1];
+    $('#nota-ia').replaceChildren(el('ol', {}, PROVEEDORES[p].pasos.map((t) => el('li', {}, t))), enlace('Abrir la página para crear la clave', web), el('p', { clase: 'suave' }, PROVEEDORES[p].nota));
   };
   const avisar = (texto, error) => { $('#aviso-ia').textContent = texto; $('#aviso-ia').className = error ? 'error' : ''; };
   llenar(fIA, ajustes.ia ?? { proveedor: 'gemini', modelo: PROVEEDORES.gemini.modelo });
   mostrarNota();
+  fIA.base.addEventListener('change', () => { fIA.clave.value = ''; mostrarNota(); });
   fIA.proveedor.addEventListener('change', () => {
     fIA.modelo.value = PROVEEDORES[fIA.proveedor.value].modelo; fIA.clave.value = ''; $('#modelos').replaceChildren(); avisar(''); mostrarNota();
   });
@@ -57,8 +61,8 @@ export function iniciarAjustes(alCambiar) {
     e.preventDefault();
     ajustes.ia = leer(fIA);
     if (!iaLista()) { avisar('Falta la clave o el modelo.', true); return; }
-    almacen.guardar('ia', ajustes.ia.recordar ? ajustes.ia : { ...ajustes.ia, clave: '' });
-    avisar(ajustes.ia.recordar ? 'Guardado.' : 'Listo. Tendrás que escribir la clave otra vez cuando recargues la página.');
+    almacen.guardar('ia', ajustes.ia);
+    avisar('Guardado y cifrado con tu contraseña.');
     alCambiar('ia');
   });
 }

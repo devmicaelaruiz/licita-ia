@@ -4,7 +4,7 @@ import { deflateRawSync } from 'node:zlib';
 import { falso, fijarIA, pdf, pedidos, respuestaIA } from './fuentes-falsas.mjs';
 
 const memoria = new Map();
-globalThis.localStorage = { getItem: (k) => memoria.get(k) ?? null, setItem: (k, v) => memoria.set(k, v) };
+globalThis.localStorage = { getItem: (k) => memoria.get(k) ?? null, setItem: (k, v) => memoria.set(k, v), removeItem: (k) => memoria.delete(k) };
 const real = globalThis.fetch; let base; let cortar = false;
 globalThis.fetch = (url, o) => {
   const u = new URL(url);
@@ -15,6 +15,13 @@ const { agregarPropias, buscar, detalle, estadoFuentes, estadoPropia, evaluar, h
 const { fechaLima, vaciarCache } = await import('../js/comun.js');
 const { listarModelos } = await import('../js/ia.js');
 const { textoDocx } = await import('../js/docx.js');
+const boveda = await import('../js/boveda.js');
+const { aBloques, leerPropuesta } = await import('../js/propuesta.js');
+const { crearWord } = await import('../js/word.js');
+const { preparar } = await import('../js/servicio.js');
+const CLAVE = 'cuatro palabras bien largas';
+memoria.set('empresa', '{"ruc":"20999999999"}'); // dato de una versión sin contraseña
+await boveda.crear(CLAVE);
 before(async () => { await new Promise((ok) => falso.listen(0, '127.0.0.1', ok)); base = `http://127.0.0.1:${falso.address().port}`; });
 after(() => { falso.closeAllConnections(); falso.close(); });
 
@@ -66,3 +73,37 @@ test('lista pegada: lee, valida fechas, no repite y conserva la ficha', async ()
 test('una licitación agregada a mano exige RNP', async () => { const [x] = agregarPropias([{ titulo: 'Obra', clase: 'procesos', cierre: '2099-01-01T10:00' }]); assert.equal((await evaluar({ x, empresa: { ...empresa, rnp: 'no' }, ia: null })).veredicto, 'no'); });
 test('un cierre sin hora vale hasta el final del día', () => { assert.equal(horaLima('2026-12-30', true), '2026-12-31T04:59:00.000Z'); assert.equal(horaLima('30/12/2026'), null); assert.equal(estadoPropia({ estadoOficial: 'Culminado' }), 'cerrado'); });
 test('lee Word', async () => { const n = Buffer.from('word/document.xml'), d = deflateRawSync(Buffer.from('<w:p>Experiencia &amp; RNP</w:p>')); const l = Buffer.alloc(30); l.writeUInt32LE(0x04034b50); l.writeUInt16LE(n.length, 26); const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50); c.writeUInt16LE(8, 10); c.writeUInt32LE(d.length, 20); c.writeUInt16LE(n.length, 28); const f = Buffer.alloc(22); f.writeUInt32LE(0x06054b50); f.writeUInt16LE(1, 10); f.writeUInt32LE(30 + n.length + d.length, 16); assert.equal(await textoDocx(new Uint8Array(Buffer.concat([l, n, d, c, n, f]))), 'Experiencia & RNP'); });
+
+test('la bóveda recoge los datos viejos y no deja nada legible', async () => {
+  assert.equal(boveda.almacen.leer('empresa').ruc, '20999999999'); assert.equal(memoria.has('empresa'), false);
+  boveda.almacen.guardar('ia', { clave: 'sk-secreta' }); await boveda.pendientes();
+  assert.deepEqual([...memoria.keys()], ['buscador-seace']); assert.doesNotMatch([...memoria.values()].join(), /sk-secreta|20999999999|palabras/);
+});
+test('solo abre con la contraseña correcta, y cerrada no lee ni guarda', async () => {
+  boveda.cerrar(); assert.equal(boveda.almacen.leer('ia', null), null); assert.equal(boveda.almacen.guardar('ia', {}), false);
+  await assert.rejects(boveda.abrir('otra clave cualquiera'), /no es correcta/); assert.equal(boveda.almacen.leer('ia', null), null);
+  await boveda.abrir(CLAVE); assert.equal(boveda.almacen.leer('ia').clave, 'sk-secreta');
+});
+test('detecta datos alterados', async () => {
+  const s = JSON.parse(memoria.get('buscador-seace')); const datos = Buffer.from(s.datos, 'base64'); datos[3] ^= 1;
+  await assert.rejects(boveda.restaurar(JSON.stringify({ ...s, datos: datos.toString('base64') }), CLAVE), /no es correcta/);
+  await assert.rejects(boveda.restaurar(JSON.stringify({ ...s, vueltas: 1 }), CLAVE), /dañado/); await assert.rejects(boveda.restaurar('hola', CLAVE), /dañado/);
+});
+test('cambia la contraseña y restaura una copia anterior', async () => {
+  const copia = await boveda.copia();
+  await assert.rejects(boveda.cambiarClave('equivocada equivocada', 'otra frase mucho mejor'), /no es correcta/);
+  await boveda.cambiarClave(CLAVE, 'otra frase mucho mejor'); await assert.rejects(boveda.abrir(CLAVE)); await boveda.abrir('otra frase mucho mejor');
+  await assert.rejects(boveda.restaurar(copia, 'mala mala mala mala')); await boveda.restaurar(copia, CLAVE); await boveda.abrir(CLAVE);
+  assert.equal(boveda.almacen.leer('ia').clave, 'sk-secreta');
+});
+test('exige una contraseña razonable', () => { assert.match(boveda.revisarClave('corta', 'corta'), /12/); assert.match(boveda.revisarClave('aaaaaaaaaaaa', 'aaaaaaaaaaaa'), /adivinar/); assert.match(boveda.revisarClave(CLAVE, 'x'), /coinciden/); assert.equal(boveda.revisarClave(CLAVE, CLAVE), null); });
+test('propuesta: usa el PDF, y sin documentos no la inventa', async () => {
+  const o = respuestaIA; fijarIA({ resumen: 'Piden limpieza', documentos: [{ nombre: 'Anexo 1', como: 'Firmar' }, {}], tecnica: [{ titulo: 'Plan', contenido: 'Uno\nPrecio [COMPLETAR: total] & <b>' }], economica: ['Mano de obra', { x: 1 }] });
+  const p = await preparar({ x: { fuente: 'menores', id: '1' }, empresa, ia: ia() }); fijarIA(o);
+  assert.deepEqual(p.leido, ['TDR.pdf']); assert.equal(p.documentos.length, 1); assert.deepEqual(p.economica, ['Mano de obra']);
+  const [propia] = agregarPropias([{ titulo: 'Sin bases' }]);
+  await assert.rejects(preparar({ x: propia, empresa, ia: ia() }), /requerimiento o las bases/);
+  const word = new Uint8Array(await crearWord(aBloques(p, { titulo: 'Limpieza' })).arrayBuffer());
+  const crudo = Buffer.from(word).toString(); assert.match(crudo, /&amp; &lt;b&gt;/); assert.match(crudo, /highlight/);
+});
+test('propuesta ilegible se explica', () => assert.throws(() => leerPropuesta('no sé'), /legible/));

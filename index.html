@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Buscador SEACE</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; connect-src https://prod6.seace.gob.pe https://contratacionesabiertas.oece.gob.pe https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.deepseek.com https://api.together.xyz">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types 'none'; connect-src https://prod6.seace.gob.pe https://contratacionesabiertas.oece.gob.pe https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.deepseek.com https://api.together.xyz">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:,">
@@ -12,6 +12,32 @@
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
+<main id="p-acceso" class="hoja">
+  <h1>Buscador SEACE</h1>
+  <h2 id="titulo-acceso">Cargando…</h2>
+  <p id="texto-acceso" class="suave"></p>
+  <form id="f-acceso">
+    <label>Contraseña<input name="clave" type="password" required autocomplete="current-password"></label>
+    <label id="c-repetir" hidden>Repite la contraseña<input name="repetir" type="password" autocomplete="new-password"></label>
+    <div class="acciones"><button class="principal">Entrar</button></div>
+  </form>
+  <p id="aviso-acceso" role="status"></p>
+  <details>
+    <summary>Tengo una copia de seguridad</summary>
+    <form id="f-restaurar">
+      <label>Archivo de la copia<input name="archivo" type="file" accept=".json" required></label>
+      <label>Contraseña de esa copia<input name="clave" type="password" required autocomplete="off"></label>
+      <div class="acciones"><button>Restaurar</button><span id="aviso-restaurar" role="status"></span></div>
+    </form>
+  </details>
+  <details id="olvide" hidden>
+    <summary>Olvidé mi contraseña</summary>
+    <p>No se puede recuperar, porque no está guardada en ningún sitio. Puedes borrar todo y empezar de nuevo.</p>
+    <div class="acciones"><button type="button" id="borrar-acceso">Borrar todo y empezar de nuevo</button></div>
+  </details>
+</main>
+
+<div id="app" hidden>
 <header>
   <h1>Buscador SEACE</h1>
   <nav aria-label="Secciones">
@@ -20,8 +46,11 @@
     <a href="#seguimiento">Seguimiento<span id="n-seguimiento"></span></a>
     <a href="#empresa">Mi empresa</a>
     <a href="#ia">Mi IA<span id="estado-ia"></span></a>
+    <a href="#seguridad">Seguridad</a>
   </nav>
+  <button type="button" id="bloquear">Bloquear</button>
 </header>
+<p id="aviso-global" class="error" role="alert" hidden></p>
 
 <main id="p-buscar">
   <p id="guia">Para saber qué te conviene, <a href="#empresa">cuéntame qué vende tu empresa</a> y luego <a href="#ia">conecta tu IA</a>. También puedes buscar sin eso.</p>
@@ -90,14 +119,14 @@
 
 <main id="p-seguimiento" class="hoja" hidden>
   <h2>Seguimiento</h2>
-  <p class="suave">Se guarda solo en este navegador.</p>
+  <p class="suave">Se guarda cifrado y solo en este navegador.</p>
   <p id="aviso-seguimiento" role="status"></p>
   <ul id="lista-seguimiento"></ul>
 </main>
 
 <main id="p-empresa" class="hoja" hidden>
   <h2>Mi empresa</h2>
-  <p class="suave">Se guarda solo en este navegador. Tu IA recibe estos datos cuando pides una evaluación.</p>
+  <p class="suave">Se guarda cifrado y solo en este navegador. Tu IA recibe estos datos cuando pides una evaluación.</p>
   <form id="f-empresa">
     <label>Qué vende o qué servicios presta<textarea name="rubros" required placeholder="Limpieza de oficinas, fumigación, venta de útiles de limpieza"></textarea></label>
     <label>Experiencia: contratos parecidos, montos y años<textarea name="experiencia"></textarea></label>
@@ -118,17 +147,43 @@
 
 <main id="p-ia" class="hoja" hidden>
   <h2>Mi IA</h2>
-  <p class="suave">La clave va directo de este navegador al proveedor que elijas. No se guarda en GitHub ni la recibe nadie más.</p>
+  <p class="suave">La clave va directo de este navegador al proveedor que elijas. Se guarda cifrada con tu contraseña, nunca en GitHub.</p>
   <form id="f-ia">
     <label>Proveedor<select name="proveedor"><option value="gemini">Google Gemini (tiene nivel gratuito)</option><option value="claude">Claude</option><option value="openai">OpenAI</option><option value="compatible">Otro servicio (Groq, OpenRouter…)</option></select></label>
-    <p class="suave" id="nota-ia"></p>
+    <div id="nota-ia"></div>
     <label id="c-base">Servicio<select name="base"><option value="https://api.groq.com/openai/v1">Groq</option><option value="https://openrouter.ai/api/v1">OpenRouter</option><option value="https://api.mistral.ai/v1">Mistral</option><option value="https://api.deepseek.com">DeepSeek</option><option value="https://api.together.xyz/v1">Together</option></select></label>
     <label>Clave API<input name="clave" type="password" autocomplete="off"></label>
     <label>Modelo<input name="modelo" list="modelos"><datalist id="modelos"></datalist></label>
-    <label class="casilla"><input type="checkbox" name="recordar"> <span>Recordar la clave en este navegador</span></label>
     <div class="acciones"><button type="button" id="probar-ia">Probar clave</button><button class="principal">Guardar</button></div>
     <p id="aviso-ia" role="status"></p>
   </form>
+  <h3>Qué se puede conectar</h3>
+  <ul>
+    <li><b>Tu IA:</b> sí, con la clave que pegas aquí. Ponle un límite de gasto en la página del proveedor.</li>
+    <li><b>SEACE y datos abiertos del OECE:</b> no piden clave. La página los consulta sola, si esos sitios lo permiten desde tu navegador.</li>
+    <li><b>API de licitacionesperu.pe:</b> no. Es de pago y su clave debe quedarse en un servidor; en una página pública cualquiera podría copiarla. Sus guías sí están enlazadas al preparar una propuesta.</li>
+  </ul>
+  <div class="acciones"><button type="button" id="probar-fuentes">Probar conexión con el SEACE</button></div>
+  <div id="estado-fuentes"></div>
 </main>
+
+<main id="p-seguridad" class="hoja" hidden>
+  <h2>Seguridad</h2>
+  <p>Tu contraseña cifra todo lo que guardas aquí. La página se bloquea sola después de 15 minutos sin uso.</p>
+  <h3>Copia de seguridad</h3>
+  <p>Si borras los datos del navegador, pierdes todo. La copia sale cifrada y se abre con tu contraseña actual, también en otro equipo.</p>
+  <div class="acciones"><button type="button" id="descargar-copia">Descargar copia cifrada</button></div>
+  <form id="f-clave">
+    <h3>Cambiar contraseña</h3>
+    <label>Contraseña actual<input name="actual" type="password" required autocomplete="current-password"></label>
+    <label>Contraseña nueva<input name="nueva" type="password" required autocomplete="new-password"></label>
+    <label>Repite la nueva<input name="repetir" type="password" required autocomplete="new-password"></label>
+    <div class="acciones"><button>Cambiar contraseña</button><span id="aviso-clave" role="status"></span></div>
+  </form>
+  <h3>Borrar todo</h3>
+  <p>Elimina de este navegador tu empresa, tu clave de IA, tu seguimiento y tus listas.</p>
+  <div class="acciones"><button type="button" id="borrar-todo">Borrar todo</button></div>
+</main>
+</div>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Piezas comunes: crear elementos, guardar datos, y fechas.
+// Piezas comunes: crear elementos, descargas y fechas.
 export const $ = (selector) => document.querySelector(selector);
 
 // Todo texto que llega de fuera se inserta como texto, nunca como HTML.
@@ -18,14 +18,13 @@ export const enlaceSeguro = (url) => (/^https:\/\//.test(url ?? '') ? url : null
 export const boton = (texto, clic, clase) => el('button', { type: 'button', clic, clase }, texto);
 export const enlace = (texto, url) => el('a', { clase: 'boton', href: enlaceSeguro(url), target: '_blank', rel: 'noopener' }, texto);
 
-export const almacen = {
-  leer(clave, defecto) {
-    try { return JSON.parse(localStorage.getItem(clave)) ?? defecto; } catch { return defecto; }
-  },
-  guardar(clave, valor) {
-    try { localStorage.setItem(clave, JSON.stringify(valor)); return true; } catch { return false; }
-  },
-};
+export { almacen } from './boveda.js';
+
+export function descargarArchivo(contenido, nombre) {
+  const url = URL.createObjectURL(contenido);
+  el('a', { href: url, download: nombre }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export const ESTADOS = {
   abierto: 'Abierto', por_abrir: 'Por abrir', en_evaluacion: 'En evaluación', cerrado: 'Cerrado', sin_confirmar: 'Plazo sin confirmar',

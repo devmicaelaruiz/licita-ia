@@ -4,6 +4,7 @@ import { buscarMenores, departamentos, detalleMenor, documentoMenor, objetos } f
 import { buscarProcesos, detalleProceso } from './procesos.js';
 import { evaluarConIA, leerLista } from './ia.js';
 import { afinidad, evaluarSinIA, pasosPara, revisarReglas, veredictoFinal } from './reglas.js';
+import { propuestaConIA } from './propuesta.js';
 import { textoDocx } from './docx.js';
 import { almacen } from './util.js';
 
@@ -115,13 +116,13 @@ async function comoAdjunto(nombre, datos) {
   return null;
 }
 
-// archivos: File[] elegidos por la persona. Sin "ia" hace la revisión básica.
-export async function evaluar({ x, titulo, empresa, ia, texto = '', archivos = [] }) {
+// Para las reglas, una oportunidad agregada a mano se trata como lo que es: contrato menor o licitación.
+async function leerFicha(x, titulo) {
   const d = await detalle(x);
-  // Para las reglas, una oportunidad agregada a mano se trata como lo que es: contrato menor o licitación.
-  const ficha = { ...d, titulo: d.titulo || titulo, fuente: x.fuente === 'propias' ? d.clase : x.fuente };
-  if (!ia) return evaluarSinIA(ficha, empresa);
+  return { ...d, titulo: d.titulo || titulo, fuente: x.fuente === 'propias' ? d.clase : x.fuente };
+}
 
+async function reunirDocumentos({ x, ficha, ia, texto, archivos }) {
   const adjuntos = []; const avisos = []; let peso = 0;
   const sumar = async (nombre, datos) => {
     const a = await comoAdjunto(nombre, datos);
@@ -133,10 +134,25 @@ export async function evaluar({ x, titulo, empresa, ia, texto = '', archivos = [
   for (const a of archivos.slice(0, 3)) await sumar(a.name, new Uint8Array(await a.arrayBuffer()));
   if (texto.trim()) adjuntos.push({ nombre: 'Texto pegado', texto: texto.trim() });
   if (x.fuente === 'menores') {
-    for (const a of d.archivos.slice(0, 3)) {
+    for (const a of ficha.archivos.slice(0, 3)) {
       try { await sumar(a.nombre, await documentoMenor(a.id)); } catch { avisos.push(`No pude descargar “${a.nombre}”. Ábrelo con su botón, guárdalo y adjúntalo aquí.`); }
     }
   }
+  return { adjuntos, avisos };
+}
+
+export async function preparar({ x, titulo, empresa, ia, texto = '', archivos = [] }) {
+  const ficha = await leerFicha(x, titulo);
+  const { adjuntos, avisos } = await reunirDocumentos({ x, ficha, ia, texto, archivos });
+  if (!adjuntos.length) throw new ErrorFuente([...avisos, 'Para preparar la propuesta hace falta el requerimiento o las bases. Adjunta el PDF o pega el texto.'].join(' '), 400);
+  return { ...await propuestaConIA(ia, ficha, empresa, adjuntos), avisos, leido: adjuntos.map((a) => a.nombre) };
+}
+
+// archivos: File[] elegidos por la persona. Sin "ia" hace la revisión básica.
+export async function evaluar({ x, titulo, empresa, ia, texto = '', archivos = [] }) {
+  const ficha = await leerFicha(x, titulo);
+  if (!ia) return evaluarSinIA(ficha, empresa);
+  const { adjuntos, avisos } = await reunirDocumentos({ x, ficha, ia, texto, archivos });
   if (!adjuntos.length) avisos.push('La IA no pudo leer el requerimiento ni las bases. Adjunta el PDF para una respuesta firme.');
 
   const r = await evaluarConIA(ia, ficha, empresa, adjuntos);

@@ -115,6 +115,7 @@ export function iniciarBusqueda() {
   f().solo_rubro.addEventListener('change', () => irA(1));
   document.querySelectorAll('[data-fuente]').forEach((b) => b.addEventListener('click', () => cambiarFuente(b.dataset.fuente)));
   $('#vaciar').addEventListener('click', () => { if (confirm('¿Borrar todas las oportunidades que agregaste? Las que están en seguimiento también dejarán de abrir su ficha.')) { borrarPropias(); irA(1); } });
+  $('#probar-fuentes').addEventListener('click', () => comprobarFuentes($('#estado-fuentes')));
   $('#anterior').addEventListener('click', () => irA(pagina - 1));
   $('#siguiente').addEventListener('click', () => irA(pagina + 1));
   pintarCatalogo(); actualizarRubro(); buscar();

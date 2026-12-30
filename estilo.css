@@ -66,3 +66,11 @@ nav a:hover { border-color: var(--linea); } nav a[aria-current] { border-color: 
   .volver { display: inline-flex; margin-bottom: 14px; }
 }
 @media (max-width: 400px) { #filtros .ancho { grid-column: auto; } }
+
+#p-acceso { max-width: 520px; margin: 0 auto; padding-top: clamp(32px, 10vh, 110px); }
+#p-acceso h1 { margin-bottom: 28px; color: var(--suave); font-size: 17px; } #p-acceso h2 + p { margin-top: 8px; } #p-acceso > details { margin-top: 24px; }
+#bloquear { margin-left: auto; } #aviso-global { padding: 12px var(--margen); background: var(--panel); }
+.hoja h3 { margin-top: 32px; } #nota-ia { display: grid; gap: 10px; justify-items: start; }
+h4 { margin: 16px 0 4px; font-size: 16px; } mark { padding: 0 3px; background: light-dark(#ffe58a, #6b5200); color: inherit; }
+.evaluacion h3 ~ p { margin-top: 8px; }
+.hoja h2 + p { margin-top: 6px; }
