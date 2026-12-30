@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buscador SEACE</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; connect-src https://prod6.seace.gob.pe https://contratacionesabiertas.oece.gob.pe https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.deepseek.com https://api.together.xyz">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Buscador SEACE</h1>
+  <nav aria-label="Secciones">
+    <a href="#buscar">Buscar</a>
+    <a href="#agregar">Agregar</a>
+    <a href="#seguimiento">Seguimiento<span id="n-seguimiento"></span></a>
+    <a href="#empresa">Mi empresa</a>
+    <a href="#ia">Mi IA<span id="estado-ia"></span></a>
+  </nav>
+</header>
+
+<main id="p-buscar">
+  <p id="guia">Para saber qué te conviene, <a href="#empresa">cuéntame qué vende tu empresa</a> y luego <a href="#ia">conecta tu IA</a>. También puedes buscar sin eso.</p>
+  <form id="filtros">
+    <div class="grupo" role="group" aria-label="Tipo de contratación">
+      <button type="button" data-fuente="menores" aria-pressed="true">Contratos menores, hasta 8 UIT</button>
+      <button type="button" data-fuente="procesos" aria-pressed="false">Licitaciones y concursos</button>
+      <button type="button" data-fuente="propias" aria-pressed="false">Agregadas por mí</button>
+    </div>
+    <div class="linea">
+      <label class="ancho">Qué buscas<input name="q" type="search" placeholder="limpieza, laptops, mantenimiento…"></label>
+      <label>Estado<select name="estado">
+        <option value="abierto">Abierto</option><option value="todos">Todos</option><option value="por_abrir">Por abrir</option>
+        <option value="en_evaluacion">En evaluación</option><option value="cerrado">Cerrado</option><option value="sin_confirmar">Plazo sin confirmar</option>
+      </select></label>
+      <label>Cierra en<select name="cierra_en">
+        <option value="">Cualquier fecha</option><option value="1">24 horas</option><option value="3">3 días</option><option value="7">7 días</option><option value="15">15 días</option>
+      </select></label>
+      <button class="principal">Buscar</button>
+    </div>
+    <details>
+      <summary>Más filtros</summary>
+      <div class="linea">
+        <label>Tipo<select name="objeto"></select></label>
+        <label>Región<select name="departamento"></select></label>
+        <label>Entidad<input name="entidad" placeholder="Municipalidad de…"></label>
+        <label>Publicado desde<input name="desde" type="date"></label>
+        <label>Publicado hasta<input name="hasta" type="date"></label>
+        <label>Ordenar por<select name="orden"><option value="cierre">Cierra primero</option><option value="publicado">Más reciente</option></select></label>
+        <button type="button" id="limpiar">Quitar filtros</button>
+      </div>
+    </details>
+    <label class="casilla"><input type="checkbox" name="solo_rubro"> <span>Mostrar solo lo que coincide con mi rubro</span></label>
+  </form>
+  <div class="paneles">
+    <section class="lista" aria-label="Resultados">
+      <p id="resumen" role="status"></p>
+      <p id="mis-listas" class="acciones" hidden><a class="boton" href="#agregar">Agregar más</a><button type="button" id="vaciar">Vaciar lista</button></p>
+      <div id="resultados"></div>
+      <div id="paginas" hidden><button type="button" id="anterior">Anterior</button><span id="pagina"></span><button type="button" id="siguiente">Siguiente</button></div>
+    </section>
+    <section id="ficha" tabindex="-1" aria-label="Ficha"><p class="suave">Elige un resultado para ver su plazo, sus documentos y si tu empresa puede participar.</p></section>
+  </div>
+</main>
+
+<main id="p-agregar" class="hoja" hidden>
+  <h2>Agregar oportunidades</h2>
+  <p>Busca en la página oficial: <a href="https://prod6.seace.gob.pe/buscador-publico/" target="_blank" rel="noopener">contratos menores</a> o <a href="https://prod2.seace.gob.pe/seacebus-uiwd-pub/buscadorPublico/buscadorPublico.xhtml" target="_blank" rel="noopener">licitaciones y concursos</a>.</p>
+  <form id="f-lista">
+    <h3>Pegar una lista</h3>
+    <label>Selecciona los resultados del SEACE, cópialos y pégalos aquí<textarea name="texto" required minlength="20"></textarea></label>
+    <label>Son<select name="clase"><option value="menores">Contratos menores</option><option value="procesos">Licitaciones o concursos</option></select></label>
+    <div class="acciones"><button class="principal">Leer con mi IA</button><span id="aviso-lista" role="status"></span></div>
+  </form>
+  <form id="f-una">
+    <h3>Escribir una sola</h3>
+    <label>Qué piden<input name="titulo" required placeholder="Servicio de limpieza de oficinas"></label>
+    <div class="linea">
+      <label>Entidad<input name="entidad"></label><label>Código<input name="codigo"></label>
+      <label>Cierra (hora de Lima)<input name="cierre" type="datetime-local"></label>
+      <label>Es<select name="clase"><option value="menores">Contrato menor</option><option value="procesos">Licitación o concurso</option></select></label>
+    </div>
+    <div class="acciones"><button>Agregar y evaluar</button><span id="aviso-una" role="status"></span></div>
+  </form>
+</main>
+
+<main id="p-seguimiento" class="hoja" hidden>
+  <h2>Seguimiento</h2>
+  <p class="suave">Se guarda solo en este navegador.</p>
+  <p id="aviso-seguimiento" role="status"></p>
+  <ul id="lista-seguimiento"></ul>
+</main>
+
+<main id="p-empresa" class="hoja" hidden>
+  <h2>Mi empresa</h2>
+  <p class="suave">Se guarda solo en este navegador. Tu IA recibe estos datos cuando pides una evaluación.</p>
+  <form id="f-empresa">
+    <label>Qué vende o qué servicios presta<textarea name="rubros" required placeholder="Limpieza de oficinas, fumigación, venta de útiles de limpieza"></textarea></label>
+    <label>Experiencia: contratos parecidos, montos y años<textarea name="experiencia"></textarea></label>
+    <label>Personal, equipos, certificados y autorizaciones<textarea name="recursos"></textarea></label>
+    <div class="linea">
+      <label>Razón social<input name="nombre"></label>
+      <label>RUC<input name="ruc" inputmode="numeric" pattern="\d{11}" maxlength="11" title="11 dígitos"></label>
+      <label>RNP<select name="rnp"><option value="">No lo sé</option><option value="vigente">Vigente</option><option value="vencido">Suspendido o vencido</option><option value="no">No tengo</option></select></label>
+      <label>Capítulos del RNP<input name="capitulos" placeholder="Bienes, servicios"></label>
+      <label>¿Inhabilitada o impedida?<select name="sancionada"><option value="">No lo sé</option><option value="no">No</option><option value="si">Sí</option></select></label>
+      <label>¿Es MYPE (REMYPE)?<select name="mype"><option value="">No lo sé</option><option value="si">Sí</option><option value="no">No</option></select></label>
+      <label>Dónde puede atender<input name="zonas"></label>
+      <label>Valor de la UIT (S/)<input name="uit" type="number" min="1" placeholder="5500"></label>
+    </div>
+    <div class="acciones"><button class="principal">Guardar</button><span id="aviso-empresa" role="status"></span></div>
+  </form>
+</main>
+
+<main id="p-ia" class="hoja" hidden>
+  <h2>Mi IA</h2>
+  <p class="suave">La clave va directo de este navegador al proveedor que elijas. No se guarda en GitHub ni la recibe nadie más.</p>
+  <form id="f-ia">
+    <label>Proveedor<select name="proveedor"><option value="gemini">Google Gemini (tiene nivel gratuito)</option><option value="claude">Claude</option><option value="openai">OpenAI</option><option value="compatible">Otro servicio (Groq, OpenRouter…)</option></select></label>
+    <p class="suave" id="nota-ia"></p>
+    <label id="c-base">Servicio<select name="base"><option value="https://api.groq.com/openai/v1">Groq</option><option value="https://openrouter.ai/api/v1">OpenRouter</option><option value="https://api.mistral.ai/v1">Mistral</option><option value="https://api.deepseek.com">DeepSeek</option><option value="https://api.together.xyz/v1">Together</option></select></label>
+    <label>Clave API<input name="clave" type="password" autocomplete="off"></label>
+    <label>Modelo<input name="modelo" list="modelos"><datalist id="modelos"></datalist></label>
+    <label class="casilla"><input type="checkbox" name="recordar"> <span>Recordar la clave en este navegador</span></label>
+    <div class="acciones"><button type="button" id="probar-ia">Probar clave</button><button class="principal">Guardar</button></div>
+    <p id="aviso-ia" role="status"></p>
+  </form>
+</main>
+</body>
+</html>
