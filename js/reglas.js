@@ -18,7 +18,7 @@ export function revisarReglas(d, e, ahora = Date.now()) {
   const pon = (requisito, estado, evidencia) => r.push({ requisito, estado, evidencia, origen: 'Regla general' });
   const uit = Number(e.uit) || 5500;
 
-  if (d.estado === 'abierto') pon('Plazo abierto', 'cumple', 'Todavía se reciben ofertas o cotizaciones.');
+  if (d.estado === 'abierto') pon('Plazo abierto', 'cumple', d.cierre ? 'Todavía se reciben ofertas o cotizaciones.' : 'Todavía se reciben consultas. Mira en el SEACE la fecha límite para ofertar.');
   else if (d.estado === 'sin_confirmar') pon('Plazo abierto', 'por_confirmar', 'La fuente no publica la fecha límite. Revísala en el cronograma de la ficha SEACE.');
   else if (d.estado === 'por_abrir') pon('Plazo abierto', 'por_confirmar', 'Aún no empieza la recepción. Puedes ir preparando los documentos.');
   else pon('Plazo abierto', 'no_cumple', d.estado === 'en_evaluacion' ? 'La entidad ya está evaluando cotizaciones.' : 'El plazo terminó o el proceso ya cerró.');

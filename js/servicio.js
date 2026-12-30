@@ -1,7 +1,7 @@
 // Une las fuentes, los filtros y la evaluación. Todo ocurre en el navegador.
 import { descargar, diaLima, ErrorFuente, filtrar, ordenar, contiene, limpio } from './comun.js';
 import { buscarMenores, departamentos, detalleMenor, documentoMenor, objetos } from './menores.js';
-import { buscarProcesos, detalleProceso } from './procesos.js';
+import { buscarProcesos, cargarProcesos, detalleProceso } from './procesos.js';
 import { evaluarConIA, leerLista } from './ia.js';
 import { afinidad, evaluarSinIA, pasosPara, revisarReglas, veredictoFinal } from './reglas.js';
 import { propuestaConIA } from './propuesta.js';
@@ -90,7 +90,8 @@ export async function estadoFuentes() {
   };
   return Promise.all([
     probar('Contratos menores (SEACE)', `https://prod6.seace.gob.pe/v1/s8uit-services/buscadorpublico/contrataciones/buscador?anio=${hoy.slice(0, 4)}&palabra_clave=&orden=2&page=1&page_size=1`, 'data'),
-    probar('Licitaciones (datos abiertos del OECE)', `https://contratacionesabiertas.oece.gob.pe/api/v1/releasesAfter?format=json&size=1&sourceId=seace_v3&startDate=${diaLima(new Date(Date.now() - 7 * 864e5))}&endDate=${hoy}`, 'releases'),
+    cargarProcesos().then((d) => ({ nombre: 'Licitaciones (datos abiertos del OECE)', bien: true, detalle: `${d.procesos.length} procesos, datos del ${d.actualizado.slice(0, 10)}` }))
+      .catch((e) => ({ nombre: 'Licitaciones (datos abiertos del OECE)', bien: false, detalle: e.message })),
   ]);
 }
 

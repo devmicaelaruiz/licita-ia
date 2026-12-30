@@ -120,7 +120,7 @@ export async function abrirFicha(x) {
     el('p', { clase: 'suave' }, [datos.entidad, datos.codigo].filter(Boolean).join(' · ')),
     el('h2', {}, titulo),
     el('p', { clase: 'plazo' }, el('span', { clase: `estado ${d.estado}` }, ESTADOS[d.estado]),
-      d.cierre ? (queda ? ` · quedan ${queda.texto}, hasta el ${fecha(d.cierre)}` : ` · cerró el ${fecha(d.cierre)}`) : ' · mira la fecha límite en la ficha oficial'),
+      d.cierre ? (queda ? ` · quedan ${queda.texto}, hasta el ${fecha(d.cierre)}` : ` · cerró el ${fecha(d.cierre)}`) : `${Date.parse(d.consultas) > Date.now() ? ` · consultas hasta el ${fecha(d.consultas)}` : ''} · mira la fecha límite para ofertar en el SEACE`),
     el('div', { clase: 'acciones' }, guardar, queda && boton('Recordatorio', () => descargarRecordatorio(datos)),
       d.archivos.slice(0, 6).map((a) => enlace(a.nombre, a.url)),
       enlace(x.fuente === 'menores' ? 'Ver en el SEACE' : 'Buscar en el SEACE', d.url),

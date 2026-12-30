@@ -5,8 +5,9 @@ import { borrarPropias, buscar as consultar, catalogos, estadoFuentes, hayPropia
 import { abrirFicha } from './ficha.js';
 
 const CAMPOS = ['q', 'estado', 'cierra_en', 'objeto', 'departamento', 'entidad', 'desde', 'hasta', 'orden'];
-const PROPIOS = { menores: { estado: 'abierto', orden: 'cierre' }, procesos: { estado: 'todos', orden: 'publicado' }, propias: { estado: 'todos', orden: 'cierre' } };
-let fuente = 'menores'; let pagina = 1; let turno = 0;
+const PROPIOS = { menores: { estado: 'abierto', orden: 'cierre' }, procesos: { estado: 'abierto', orden: 'publicado' }, propias: { estado: 'todos', orden: 'cierre' } };
+let fuente = 'procesos'; let pagina = 1; let turno = 0;
+const REGIONES = 'Amazonas,Áncash,Apurímac,Arequipa,Ayacucho,Cajamarca,Callao,Cusco,Huancavelica,Huánuco,Ica,Junín,La Libertad,Lambayeque,Lima,Loreto,Madre de Dios,Moquegua,Pasco,Piura,Puno,San Martín,Tacna,Tumbes,Ucayali'.split(',');
 let catalogo = { departamentos: [], objetos: [] };
 
 const f = () => $('#filtros').elements;
@@ -25,7 +26,7 @@ function llenarSelect(select, primera, pares) {
 function pintarCatalogo() {
   const menores = fuente === 'menores';
   const regiones = opciones(catalogo.departamentos);
-  llenarSelect(f().departamento, 'Todo el Perú', fuente === 'propias' ? [] : menores ? regiones : regiones.map(([, t]) => [t, t]));
+  llenarSelect(f().departamento, 'Todo el Perú', fuente === 'propias' ? [] : menores ? regiones : REGIONES.map((t) => [t, t]));
   llenarSelect(f().objeto, 'Todos', menores ? opciones(catalogo.objetos) : [['bienes', 'Bienes'], ['servicios', 'Servicios'], ['obras', 'Obras']]);
 }
 
@@ -37,6 +38,7 @@ function fila(x) {
     el('span', { clase: 'datos' },
       el('span', { clase: `estado ${x.estado}` }, ESTADOS[x.estado]),
       x.cierre && el('span', { clase: queda?.urgente ? 'alerta' : '' }, queda ? `Quedan ${queda.texto} · ${fecha(x.cierre)}` : `Cerró: ${fecha(x.cierre)}`),
+      !x.cierre && Date.parse(x.consultas) > Date.now() && el('span', {}, `Consultas hasta ${fecha(x.consultas)}`),
       x.monto && el('span', {}, `${x.moneda} ${numero(x.monto)}`), x.objeto && el('span', {}, x.objeto)),
     x.coincide?.length ? el('span', { clase: 'coincide' }, `De tu rubro: ${x.coincide.join(', ')}`) : null);
 }
@@ -78,7 +80,11 @@ export async function buscar() {
     }
     const partes = [r.total ? `${numero(r.total)} ${r.total === 1 ? 'resultado' : 'resultados'}.` : 'No hay resultados con estos filtros. Prueba otra palabra o el estado “Todos”.'];
     if (r.incompleto) partes.push(`Revisé los primeros ${numero(r.revisados)}${r.totalFuente ? ` de ${numero(r.totalFuente)}` : ''}; agrega filtros para no perder ninguno.`);
-    if (fuente === 'procesos' && !f().desde.value) partes.push('Son los publicados en los últimos 7 días. Cambia “Publicado desde” para ver más.');
+    if (r.actualizado) {
+      partes.push(`Datos del OECE al ${fecha(r.actualizado).replace(/\.$/, '')}.`);
+      if (Date.now() - Date.parse(r.actualizado) > 3 * 864e5) partes.push('Están atrasados: confirma en el SEACE.');
+      if (filtros.estado === 'abierto') partes.push('“Abierto” son los que aún reciben consultas. En “Plazo sin confirmar” hay otros que podrían seguir recibiendo ofertas.');
+    }
     $('#resumen').textContent = partes.join(' ');
     $('#resultados').replaceChildren(...r.resultados.map(fila));
     $('#paginas').hidden = r.paginas < 2;
@@ -118,6 +124,7 @@ export function iniciarBusqueda() {
   $('#probar-fuentes').addEventListener('click', () => comprobarFuentes($('#estado-fuentes')));
   $('#anterior').addEventListener('click', () => irA(pagina - 1));
   $('#siguiente').addEventListener('click', () => irA(pagina + 1));
+  Object.entries(PROPIOS[fuente]).forEach(([k, v]) => { f()[k].value = v; });
   pintarCatalogo(); actualizarRubro(); buscar();
   catalogos().then((c) => { catalogo = c; pintarCatalogo(); }).catch(() => {});
 }

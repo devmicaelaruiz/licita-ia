@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Buscador SEACE</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types 'none'; connect-src https://prod6.seace.gob.pe https://contratacionesabiertas.oece.gob.pe https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.deepseek.com https://api.together.xyz">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types 'none'; connect-src https://prod6.seace.gob.pe 'self' https://raw.githubusercontent.com https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.deepseek.com https://api.together.xyz">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:,">
@@ -56,8 +56,8 @@
   <p id="guia">Para saber qué te conviene, <a href="#empresa">cuéntame qué vende tu empresa</a> y luego <a href="#ia">conecta tu IA</a>. También puedes buscar sin eso.</p>
   <form id="filtros">
     <div class="grupo" role="group" aria-label="Tipo de contratación">
-      <button type="button" data-fuente="menores" aria-pressed="true">Contratos menores, hasta 8 UIT</button>
-      <button type="button" data-fuente="procesos" aria-pressed="false">Licitaciones y concursos</button>
+      <button type="button" data-fuente="procesos" aria-pressed="true">Licitaciones y concursos</button>
+      <button type="button" data-fuente="menores" aria-pressed="false">Contratos menores, hasta 8 UIT</button>
       <button type="button" data-fuente="propias" aria-pressed="false">Agregadas por mí</button>
     </div>
     <div class="linea">
@@ -160,10 +160,11 @@
   <h3>Qué se puede conectar</h3>
   <ul>
     <li><b>Tu IA:</b> sí, con la clave que pegas aquí. Ponle un límite de gasto en la página del proveedor.</li>
-    <li><b>SEACE y datos abiertos del OECE:</b> no piden clave. La página los consulta sola, si esos sitios lo permiten desde tu navegador.</li>
+    <li><b>Licitaciones del OECE:</b> ya están conectadas, sin clave. GitHub descarga los datos abiertos cada día y la página lee esa copia.</li>
+    <li><b>Contratos menores del SEACE:</b> el sitio no suele dejar que otras páginas lean sus datos. Copia los resultados y pégalos en Agregar.</li>
     <li><b>API de licitacionesperu.pe:</b> no. Es de pago y su clave debe quedarse en un servidor; en una página pública cualquiera podría copiarla. Sus guías sí están enlazadas al preparar una propuesta.</li>
   </ul>
-  <div class="acciones"><button type="button" id="probar-fuentes">Probar conexión con el SEACE</button></div>
+  <div class="acciones"><button type="button" id="probar-fuentes">Probar conexiones</button></div>
   <div id="estado-fuentes"></div>
 </main>
 

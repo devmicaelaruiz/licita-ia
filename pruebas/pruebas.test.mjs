@@ -14,6 +14,8 @@ globalThis.fetch = (url, o) => {
 const { agregarPropias, buscar, detalle, estadoFuentes, estadoPropia, evaluar, horaLima, leerListaPegada } = await import('../js/servicio.js');
 const { fechaLima, vaciarCache } = await import('../js/comun.js');
 const { listarModelos } = await import('../js/ia.js');
+const { adelgazar } = await import('../herramientas/oece.mjs');
+const { filaProceso } = await import('../js/procesos.js');
 const { textoDocx } = await import('../js/docx.js');
 const boveda = await import('../js/boveda.js');
 const { aBloques, leerPropuesta } = await import('../js/propuesta.js');
@@ -41,11 +43,11 @@ test('filtra por texto, cierre próximo, entidad y rubro', async () => {
   assert.deepEqual(r.resultados.map((x) => x.id).sort(), ['1', '2']);
 });
 test('rechaza fechas al revés', () => assert.rejects(menores({ desde: '2026-12-10', hasta: '2026-12-01' }), /posterior/));
-test('licitaciones: sigue el cursor y no inventa plazos', async () => { const r = await buscar({ orden: 'publicado' }, { fuente: 'procesos' }); assert.deepEqual(Object.fromEntries(r.resultados.map((x) => [x.codigo, x.estado])), { 'LP-1': 'abierto', 'LP-2': 'sin_confirmar', 'LP-3': 'cerrado', 'LP-4': 'abierto' }); });
+test('licitaciones: lee la copia y no inventa plazos', async () => { const r = await buscar({ orden: 'publicado' }, { fuente: 'procesos' }); assert.deepEqual(Object.fromEntries(r.resultados.map((x) => [x.codigo, x.estado])), { 'LP-1': 'abierto', 'LP-2': 'sin_confirmar', 'LP-3': 'cerrado', 'LP-4': 'abierto', 'LP-5': 'abierto' }); });
 test('si el sitio oficial bloquea la lectura, lo marca para ofrecer la otra vía', async () => {
   vaciarCache(); cortar = true;
   await assert.rejects(menores({ q: 'x' }), (e) => e.bloqueado === true);
-  assert.deepEqual((await estadoFuentes()).map((x) => x.bien), [false, false]);
+  assert.deepEqual((await estadoFuentes()).map((x) => x.bien), [false, true]);
   cortar = false; assert.deepEqual((await estadoFuentes()).map((x) => x.bien), [true, true]);
 });
 for (const [p, ver] of [['gemini', (c) => c.contents[0].parts[0].inline_data.data], ['claude', (c) => c.messages[0].content[0].source.data], ['openai', (c) => c.messages[1].content[0].file.file_data.split(',')[1]]]) test(`${p} recibe el PDF`, async () => { const r = await ev('1', { ia: ia(p) }); assert.equal(r.veredicto, 'si'); assert.deepEqual(r.leido, ['TDR.pdf']); assert.equal(ver(pedidos.at(-1).cuerpo), pdf.toString('base64')); });
@@ -107,3 +109,13 @@ test('propuesta: usa el PDF, y sin documentos no la inventa', async () => {
   const crudo = Buffer.from(word).toString(); assert.match(crudo, /&amp; &lt;b&gt;/); assert.match(crudo, /highlight/);
 });
 test('propuesta ilegible se explica', () => assert.throws(() => leerPropuesta('no sé'), /legible/));
+test('la copia del OECE conserva lo necesario y nada más', async () => {
+  const x = adelgazar({ ocid: 'o', buyer: { name: 'E' }, parties: [{ roles: ['buyer'], address: { department: 'LIMA' }, contactPoint: { telephone: '999' } }], tender: { title: 'T', description: 'D', items: [{ statusDetails: 'CONVOCADO', description: 'D' }], documents: [{ title: 'Bases', format: 'pdf', url: 'https://a.pe/b' }, { title: 'x', url: 'javascript:1' }] } });
+  assert.doesNotMatch(JSON.stringify(x), /999|javascript/); assert.equal(x.tender.documents[0].title, 'Bases (pdf)'); assert.equal(filaProceso(x).departamento, 'LIMA');
+});
+test('sin fecha de ofertas, usa la etapa de consultas', async () => {
+  const r = await buscar({ estado: 'abierto', cierra_en: '3', objeto: 'bienes', orden: 'cierre' }, { fuente: 'procesos' });
+  assert.ok(r.resultados.some((x) => x.codigo === 'LP-5' && !x.cierre && x.consultas)); assert.ok(r.actualizado);
+  assert.equal((await buscar({ objeto: 'obras' }, { fuente: 'procesos' })).total, 0);
+  assert.equal((await detalle({ fuente: 'procesos', id: 'ocds-dgv273-seacev3-5' })).etapas[0].nombre, 'Consultas y observaciones');
+});

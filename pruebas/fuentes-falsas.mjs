@@ -12,7 +12,8 @@ export let respuestaIA = { veredicto: 'si', resumen: 'Cumple.', requisitos: [{ r
 export const fijarIA = (r) => { respuestaIA = r; };
 const rel = (n, tp, items, extra = {}) => ({ ocid: `ocds-dgv273-seacev3-${n}`, date: `2026-12-2${n}T10:00:00-05:00`, buyer: { name: 'MINISTERIO' }, tender: { title: `LP-${n}`, description: 'Adquisición de ambulancias', mainProcurementCategory: 'goods', value: { amount: 900000, currency: 'PEN' }, tenderPeriod: tp, items: items.map((s) => ({ statusDetails: s, description: 'Ambulancia' })) }, ...extra });
 const iso = (ms) => new Date(Date.now() + ms).toISOString();
-export const releases = [rel(1, { startDate: iso(-H), endDate: iso(72 * H) }, ['CONVOCADO']), rel(2, { startDate: iso(-H), endDate: iso(-H) }, ['CONVOCADO']), rel(3, { startDate: iso(-99 * H) }, ['ADJUDICADO']), rel(4, { startDate: iso(-9 * H), endDate: iso(9 * H) }, ['DESIERTO', 'CONVOCADO'])];
+export const releases = [rel(1, { startDate: iso(-H), endDate: iso(72 * H) }, ['CONVOCADO']), rel(2, { startDate: iso(-H), endDate: iso(-H) }, ['CONVOCADO']), rel(3, { startDate: iso(-99 * H) }, ['ADJUDICADO']), rel(4, { startDate: iso(-9 * H), endDate: iso(9 * H) }, ['DESIERTO', 'CONVOCADO']), rel(5, { startDate: iso(-H), endDate: iso(-H) }, ['CONVOCADO'])];
+releases[4].tender.enquiryPeriod = { startDate: iso(-H), endDate: iso(30 * H) };
 export const falso = createServer(async (q, s) => {
   const u = new URL(q.url, 'http://x'); const partes = []; for await (const c of q) partes.push(c);
   const cuerpo = partes.length ? JSON.parse(Buffer.concat(partes)) : null; pedidos.push({ ruta: u.pathname, params: u.searchParams, cuerpo, cab: q.headers });
@@ -28,8 +29,7 @@ export const falso = createServer(async (q, s) => {
   if (u.pathname.includes('/descargar-archivo-contrato/')) { s.writeHead(200, { 'Content-Type': 'application/pdf' }); return s.end(pdf); }
   if (u.pathname.endsWith('/listar-departamento')) return j([{ codDepartamento: '15', nomDepartamento: 'LIMA' }]);
   if (u.pathname.endsWith('/listar-objeto-contratacion')) return j([{ idObjetoContrato: 2, nomObjetoContrato: 'Servicio' }]);
-  if (u.pathname.endsWith('/releasesAfter')) return u.searchParams.get('c') ? j({ releases: releases.slice(2), links: {} }) : j({ releases: releases.slice(0, 2), links: { next: `http://contratacionesabiertas.oece.gob.pe${u.pathname}?c=1` } });
-  if (u.pathname.includes('/record/')) return j({ records: [{ compiledRelease: releases.find((r) => u.pathname.endsWith(r.ocid)) }] });
+  if (u.pathname.endsWith('/datos/oece.json')) return j({ actualizado: iso(-H), desde: '2026-11-01', procesos: releases });
   const t = JSON.stringify(respuestaIA);
   if (q.headers['x-goog-api-key'] === 'mala') return j({ error: { message: 'API key not valid' } }, 400);
   if (u.pathname.endsWith(':generateContent')) return j({ candidates: [{ content: { parts: [{ text: t }] } }] });

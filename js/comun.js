@@ -78,7 +78,7 @@ export function filtrar(filas, f, ahora = Date.now()) {
     if (hasta && !(pub !== null && pub <= hasta)) return false;
     if (f.entidad && !contiene(x.entidad, f.entidad)) return false;
     if (dias) {
-      const cierre = x.cierre ? Date.parse(x.cierre) : null;
+      const cierre = Date.parse(x.cierre ?? x.consultas ?? '');
       if (!cierre || cierre < ahora || cierre > ahora + dias * 864e5) return false;
     }
     return true;
@@ -87,6 +87,6 @@ export function filtrar(filas, f, ahora = Date.now()) {
 export function ordenar(filas, orden) {
   const n = (v, vacio) => (v ? Date.parse(v) : vacio);
   return [...filas].sort(orden === 'cierre'
-    ? (a, b) => n(a.cierre, Infinity) - n(b.cierre, Infinity)
+    ? (a, b) => n(a.cierre ?? a.consultas, Infinity) - n(b.cierre ?? b.consultas, Infinity)
     : (a, b) => n(b.publicado, 0) - n(a.publicado, 0));
 }
